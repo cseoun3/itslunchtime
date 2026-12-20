@@ -155,4 +155,181 @@
         ],
         calories: "855.6 Kcal",
         origin: COMMON_ORIGIN,
-        nutrition: "탄수화물(g) : 116.0 / 단백질(g) : 39.1 / 지방(g) : 24.6 /
+        nutrition: "탄수화물(g) : 116.0 / 단백질(g) : 39.1 / 지방(g) : 24.6 / 비타민A(R.E) : 168.2 / 티아민(mg) : 0.6 / 리보플라빈(mg) : 0.6 / 비타민C(mg) : 26.5 / 칼슘(mg) : 194.6 / 철분(mg) : 3.6"
+      },
+      {
+        date: "12월 30일 (수)",
+        shortDate: "30(수)",
+        isClosed: false,
+        menu: [
+          { name: "건강잡곡밥", allergies: [] },
+          { name: "들기름막국수", allergies: [3, 5, 6, 13] },
+          { name: "딸기크림크로칸슈", allergies: [1, 2, 5, 6] },
+          { name: "미역장국", allergies: [5, 6] },
+          { name: "보쌈", allergies: [9, 10] },
+          { name: "보쌈김치", allergies: [9] }
+        ],
+        calories: "1180.7 Kcal",
+        origin: COMMON_ORIGIN,
+        nutrition: "탄수화물(g) : 109.4 / 단백질(g) : 37.4 / 지방(g) : 62.4 / 비타민A(R.E) : 111.0 / 티아민(mg) : 1.0 / 리보플라빈(mg) : 0.8 / 비타민C(mg) : 9.4 / 칼슘(mg) : 216.0 / 철분(mg) : 3.8"
+      }
+    ];
+
+    const ALLERGY_MAP = {
+      1: "난류", 2: "우유", 3: "메밀", 4: "땅콩", 5: "대두",
+      6: "밀", 7: "고등어", 8: "게", 9: "새우", 10: "돼지고기",
+      11: "복숭아", 12: "토마토", 13: "아황산류", 14: "호두", 15: "닭고기",
+      16: "쇠고기", 17: "오징어", 18: "조개류", 19: "잣"
+    };
+
+    let selectedIndex = 0;
+    let myAllergies = new Set(JSON.parse(localStorage.getItem("myAllergies") || "[]"));
+
+    function toggleAllergy(num) {
+      if (myAllergies.has(num)) myAllergies.delete(num);
+      else myAllergies.add(num);
+      localStorage.setItem("myAllergies", JSON.stringify([...myAllergies]));
+      renderAllergyFilter();
+      renderMeal();
+    }
+
+    function clearAllergies() {
+      myAllergies.clear();
+      localStorage.removeItem("myAllergies");
+      renderAllergyFilter();
+      renderMeal();
+    }
+
+    function renderAllergyFilter() {
+      const container = document.getElementById("allergy-filter");
+      container.innerHTML = Object.entries(ALLERGY_MAP).map(([num, name]) => {
+        const n = Number(num);
+        const active = myAllergies.has(n);
+        return `
+          <button onclick="toggleAllergy(${n})"
+            class="px-2 py-1 rounded-lg text-xs font-medium transition border ${
+              active
+                ? "bg-rose-500 text-white border-rose-500 shadow-sm"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+            }">
+            ${n}.${name}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById("date-tabs");
+      tabs.innerHTML = MEAL_DATA.map((item, idx) => {
+        const isSelected = idx === selectedIndex;
+        const isClosed = item.isClosed;
+        let btnStyle = "bg-slate-100 text-slate-600 hover:bg-slate-200";
+        if (isSelected) {
+          btnStyle = isClosed
+            ? "bg-rose-600 text-white shadow-sm"
+            : "bg-emerald-600 text-white shadow-sm";
+        } else if (isClosed) {
+          btnStyle = "bg-rose-50 text-rose-600 border border-rose-200";
+        }
+
+        return `
+          <button onclick="selectDate(${idx})"
+            class="shrink-0 px-3.5 py-2 rounded-xl text-sm font-bold transition ${btnStyle}">
+            ${item.shortDate}
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectDate(idx) {
+      selectedIndex = idx;
+      renderTabs();
+      renderMeal();
+    }
+
+    function renderMeal() {
+      const data = MEAL_DATA[selectedIndex];
+      const container = document.getElementById("meal-content");
+
+      if (data.isClosed) {
+        container.innerHTML = `
+          <section class="bg-white rounded-2xl p-8 shadow-sm border border-rose-100 text-center space-y-2">
+            <div class="text-sm font-bold text-slate-400">${data.date}</div>
+            <div class="text-2xl font-black text-rose-600 pt-2">${data.closedTitle}</div>
+            <p class="text-sm text-slate-500 pt-1">${data.closedDesc}</p>
+          </section>
+        `;
+        return;
+      }
+
+      const menuHtml = data.menu.map(dish => {
+        const matched = dish.allergies.filter(a => myAllergies.has(a));
+        const hasWarning = matched.length > 0;
+        const allergyText = dish.allergies.length > 0
+          ? dish.allergies.map(n => `${n}.${ALLERGY_MAP[n]}`).join(", ")
+          : "알레르기 유발물질 없음";
+
+        return `
+          <li class="py-3 flex items-start justify-between gap-3 border-b border-slate-100 last:border-none">
+            <div>
+              <div class="font-bold text-base ${hasWarning ? "text-rose-600" : "text-slate-800"}">
+                ${dish.name}
+                ${hasWarning ? `<span class="ml-1.5 text-xs bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">주의!</span>` : ""}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">${allergyText}</div>
+            </div>
+            ${dish.allergies.length > 0 ? `
+              <div class="flex flex-wrap justify-end gap-1 max-w-[110px]">
+                ${dish.allergies.map(n => `
+                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${
+                    myAllergies.has(n) ? "bg-rose-500 text-white" : "bg-slate-100 text-slate-500"
+                  }">${n}</span>
+                `).join("")}
+              </div>
+            ` : ""}
+          </li>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <!-- 1. 오늘의 메뉴 & 5. 알레르기 정보 -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
+            <div>
+              <p class="text-xs font-bold text-emerald-600">TODAY'S MENU</p>
+              <h2 class="text-xl font-black text-slate-900">${data.date}</h2>
+            </div>
+            <span class="bg-amber-50 text-amber-700 border border-amber-200 text-xs font-extrabold px-3 py-1.5 rounded-xl">
+              🔥 ${data.calories}
+            </span>
+          </div>
+          <ul>${menuHtml}</ul>
+        </section>
+
+        <!-- 4. 영양정보 -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-1.5">📊 영양정보</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">${data.nutrition}</p>
+        </section>
+
+        <!-- 3. 원산지 정보 -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+          <h3 class="text-sm font-extrabold text-slate-800 mb-1.5">🌾 원산지 표시</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">${data.origin}</p>
+        </section>
+
+        <!-- 알레르기 번호 안내 -->
+        <section class="bg-slate-100 rounded-2xl p-4 text-xs text-slate-500 leading-relaxed">
+          <span class="font-bold text-slate-700">📌 알레르기 유발식품 번호 안내:</span>
+          1.난류 2.우유 3.메밀 4.땅콩 5.대두 6.밀 7.고등어 8.게 9.새우 10.돼지고기 11.복숭아 12.토마토 13.아황산류 14.호두 15.닭고기 16.쇠고기 17.오징어 18.조개류(굴,전복,홍합 포함) 19.잣
+        </section>
+      `;
+    }
+
+    // 초기 실행
+    renderAllergyFilter();
+    renderTabs();
+    renderMeal();
+  </script>
+</body>
+</html>
