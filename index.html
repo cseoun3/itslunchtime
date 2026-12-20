@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리학교 급식 알리미</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background-color: #faf8f5;
+      color: #1f2937;
+    }
+    /* 스크롤바 깔끔하게 처리 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-orange-100 shadow-sm">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 flex items-center justify-center text-white text-lg shadow-sm">
+          🍱
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-gray-900">우리학교 급식 알리미</h1>
+          <p id="modeSubtitle" class="text-[11px] font-medium text-orange-600">학생 조회 전용 모드</p>
+        </div>
+      </div>
+
+      <!-- 모드 전환 버튼 -->
+      <div class="flex items-center gap-2">
+        <button id="adminToggleBtn" onclick="handleAdminToggle()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 active:scale-95">
+          <span id="adminBtnIcon">🔒</span>
+          <span id="adminBtnText">관리자</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 알림 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-gray-900 text-white text-xs sm:text-sm font-medium shadow-lg transition-all">
+  </div>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-2xl w-full mx-auto px-4 py-5 space-y-5">
+
+    <!-- 날짜 선택 네비게이션 -->
+    <section class="bg-white rounded-3xl p-4 shadow-sm border border-orange-100/80 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="changeDate(-1)" aria-label="이전 날짜"
+          class="w-10 h-10 rounded-2xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold flex items-center justify-center transition active:scale-95">
+          ◀
+        </button>
+
+        <div class="flex flex-col items-center">
+          <div class="flex items-center gap-2">
+            <input type="date" id="datePicker" onchange="onDatePickerChange(this.value)"
+              class="text-base sm:text-lg font-extrabold text-gray-900 bg-transparent border-none focus:outline-none cursor-pointer text-center" />
+          </div>
+          <span id="dayOfWeekLabel" class="text-xs font-medium text-gray-500"></span>
+        </div>
+
+        <button onclick="changeDate(1)" aria-label="다음 날짜"
+          class="w-10 h-10 rounded-2xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold flex items-center justify-center transition active:scale-95">
+          ▶
+        </button>
+      </div>
+
+      <!-- 빠른 주간 날짜 선택 바 -->
+      <div class="flex items-center justify-between gap-1.5 pt-1 overflow-x-auto no-scrollbar" id="weekStrip">
+        <!-- JS로 렌더링 -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 1. 학생 조회 모드 화면 (기본 화면)            -->
+    <!-- ========================================== -->
+    <div id="studentView" class="space-y-4">
+
+      <!-- 내 알레르기 체크 필터 -->
+      <section class="bg-white rounded-3xl p-4 shadow-sm border border-orange-100/80">
+        <div class="flex items-center justify-between cursor-pointer" onclick="toggleMyAllergyPanel()">
+          <div class="flex items-center gap-2">
+            <span class="text-base">⚠️</span>
+            <div>
+              <h2 class="text-xs sm:text-sm font-bold text-gray-800">내 알레르기 맞춤 표시</h2>
+              <p id="myAllergySummary" class="text-[11px] text-gray-500">선택된 알레르기 없음 (눌러서 설정)</p>
+            </div>
+          </div>
+          <span id="allergyPanelArrow" class="text-xs text-gray-400 font-bold">▼</span>
+        </div>
+
+        <div id="myAllergyPanel" class="hidden mt-3 pt-3 border-t border-gray-100">
+          <p class="text-[11px] text-gray-500 mb-2">내가 피해야 할 알레르기 번호를 선택하면 오늘 급식에서 빨간색으로 강조돼요.</p>
+          <div id="myAllergyButtons" class="flex flex-wrap gap-1.5">
+            <!-- JS로 1~19 알레르기 버튼 렌더링 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 급식 데이터 없을 때 안내 -->
+      <div id="emptyMealCard" class="hidden bg-white rounded-3xl p-8 text-center shadow-sm border border-orange-100/80 space-y-2">
+        <div class="text-4xl">🍽️</div>
+        <h3 class="text-base font-bold text-gray-800">등록된 급식 정보가 없어요</h3>
+        <p class="text-xs sm:text-sm text-gray-500">주말·공휴일이거나 아직 관리자가 식단을 입력하지 않았습니다.</p>
+      </div>
+
+      <!-- 급식 상세 카드 (5가지 핵심 항목) -->
+      <div id="mealDetailContainer" class="space-y-4">
+
+        <!-- 1. 오늘의 메뉴 & 2. 칼로리 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-orange-100/80 space-y-4">
+          <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-xl bg-orange-100 text-orange-700 text-xs font-extrabold">1. 오늘의 메뉴</span>
+              <span class="text-xs text-gray-400 font-medium">중식</span>
+            </div>
+            <!-- 2. 칼로리 배지 -->
+            <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-50 border border-amber-200">
+              <span class="text-xs font-semibold text-amber-800">🔥 칼로리</span>
+              <span id="viewCalories" class="text-sm font-extrabold text-amber-600">0 kcal</span>
+            </div>
+          </div>
+
+          <!-- 내 알레르기 경고 배너 (해당될 때만 표시) -->
+          <div id="allergyWarningBanner" class="hidden p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-start gap-2">
+            <span>🚨</span>
+            <span id="allergyWarningText"></span>
+          </div>
+
+          <!-- 메뉴 리스트 -->
+          <ul id="viewMenuList" class="space-y-2.5">
+            <!-- JS 렌더링 -->
+          </ul>
+        </section>
+
+        <!-- 4. 영양정보 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-orange-100/80 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-700 text-xs font-extrabold">4. 영양정보</span>
+          </div>
+          <div id="viewNutritionGrid" class="grid grid-cols-3 gap-2.5">
+            <!-- 탄수화물, 단백질, 지방 등 카드 렌더링 -->
+          </div>
+          <p id="viewNutritionExtra" class="text-xs text-gray-500 bg-gray-50 rounded-2xl p-3 leading-relaxed hidden"></p>
+        </section>
+
+        <!-- 3. 원산지 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-orange-100/80 space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-xl bg-sky-100 text-sky-700 text-xs font-extrabold">3. 원산지 표시</span>
+          </div>
+          <div id="viewOrigin" class="text-xs sm:text-sm text-gray-700 bg-sky-50/50 rounded-2xl p-3.5 leading-relaxed whitespace-pre-line">
+          </div>
+        </section>
+
+        <!-- 5. 알레르기 정보 -->
+        <section class="bg-white rounded-3xl p-5 shadow-sm border border-orange-100/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-xl bg-rose-100 text-rose-700 text-xs font-extrabold">5. 알레르기 유발 식품 정보</span>
+          </div>
+          <div id="viewAllergies" class="flex flex-wrap gap-1.5">
+            <!-- JS 렌더링 -->
+          </div>
+          <div class="pt-2 border-t border-gray-100">
+            <p class="text-[11px] text-gray-400 leading-relaxed">
+              ※ 알레르기 번호 안내: 1.난류 2.우유 3.메밀 4.땅콩 5.대두 6.밀 7.고등어 8.게 9.새우 10.돼지고기 11.복숭아 12.토마토 13.아황산류 14.호두 15.닭고기 16.쇠고기 17.오징어 18.조개류(굴,전복,홍합 포함) 19.잣
+            </p>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. 관리자 모드 화면 (비밀번호 인증 후 표시)    -->
+    <!-- ========================================== -->
+    <div id="adminView" class="hidden space-y-4">
+      <div class="bg-gray-900 text-white rounded-3xl p-4 flex items-center justify-between shadow-md">
+        <div>
+          <span class="text-[11px] uppercase tracking-wider text-orange-400 font-bold">Admin Mode</span>
+          <h2 class="text-sm sm:text-base font-bold">선택한 날짜의 급식 정보 입력·수정</h2>
+        </div>
+        <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition">
+          학생 화면으로 복귀
+        </button>
+      </div>
+
+      <form id="adminForm" onsubmit="saveMealData(event)" class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 space-y-5">
+
+        <!-- 1. 메뉴 입력 -->
+        <div class="space-y-1.5">
+          <label class="block text-xs sm:text-sm font-extrabold text-gray-800">
+            1. 메뉴 입력 <span class="text-orange-500">*</span>
+          </label>
+          <p class="text-[11px] text-gray-500">한 줄에 메뉴 하나씩 입력해 주세요. (알레르기 번호를 옆에 같이 적거나 아래에서 체크할 수 있어요)</p>
+          <textarea id="inputMenu" rows="6" required
+            placeholder="예시:&#10;차수수밥&#10;소고기미역국 (16)&#10;수제등심돈까스 (1,2,5,6,10,12)&#10;상추겉절이 (5,6,13)&#10;배추김치 (9)&#10;요구르트 (2)"
+            class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none p-3.5 text-sm leading-relaxed"></textarea>
+        </div>
+
+        <!-- 2. 칼로리 입력 -->
+        <div class="space-y-1.5">
+          <label class="block text-xs sm:text-sm font-extrabold text-gray-800">
+            2. 칼로리 (kcal) <span class="text-orange-500">*</span>
+          </label>
+          <input type="text" id="inputCalories" required placeholder="예: 845.2 kcal"
+            class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <!-- 3. 원산지 입력 -->
+        <div class="space-y-1.5">
+          <label class="block text-xs sm:text-sm font-extrabold text-gray-800">
+            3. 원산지 정보 <span class="text-orange-500">*</span>
+          </label>
+          <textarea id="inputOrigin" rows="3" required
+            placeholder="예: 쌀(국내산), 쇠고기(한우/국내산), 돼지고기(국내산), 배추김치(배추:국내산, 고춧가루:국내산)"
+            class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none p-3.5 text-sm leading-relaxed"></textarea>
+        </div>
+
+        <!-- 4. 영양정보 입력 -->
+        <div class="space-y-2">
+          <label class="block text-xs sm:text-sm font-extrabold text-gray-800">
+            4. 영양정보
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">탄수화물 (g)</span>
+              <input type="text" id="inputCarbs" placeholder="예: 112.5g"
+                class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">단백질 (g)</span>
+              <input type="text" id="inputProtein" placeholder="예: 38.4g"
+                class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <span class="block text-[11px] font-semibold text-gray-500 mb-1">지방 (g)</span>
+              <input type="text" id="inputFat" placeholder="예: 24.1g"
+                class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none px-3 py-2 text-sm" />
+            </div>
+          </div>
+          <input type="text" id="inputNutritionExtra" placeholder="기타 영양소 메모 (예: 칼슘 310mg, 철분 4.2mg, 비타민C 25mg)"
+            class="w-full rounded-2xl border border-gray-200 bg-gray-50 focus:bg-white focus:border-orange-400 focus:outline-none px-3.5 py-2.5 text-sm" />
+        </div>
+
+        <!-- 5. 알레르기 정보 선택 -->
+        <div class="space-y-2">
+          <label class="block text-xs sm:text-sm font-extrabold text-gray-800">
+            5. 오늘 식단 포함 알레르기 선택 (터치하여 선택)
+          </label>
+          <div id="adminAllergySelector" class="flex flex-wrap gap-1.5">
+            <!-- JS로 1~19 알레르기 토글 버튼 렌더링 -->
+          </div>
+        </div>
+
+        <!-- 저장 / 삭제 버튼 -->
+        <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+          <button type="submit"
+            class="flex-1 py-3 px-4 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-sm transition active:scale-98">
+            💾 이 날짜 급식 저장하기
+          </button>
+          <button type="button" onclick="deleteCurrentMeal()"
+            class="py-3 px-4 rounded-2xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-sm transition active:scale-98">
+            🗑️ 삭제
+          </button>
+        </div>
+      </form>
+
+      <!-- 관리자 백업 / 초기화 도구 -->
+      <section class="bg-white rounded-3xl p-4 shadow-sm border border-gray-200 space-y-3">
+        <h3 class="text-xs font-extrabold text-gray-700">데이터 관리 및 백업</h3>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="exportDataJson()"
+            class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition">
+            📤 데이터 복사(백업)
+          </button>
+          <button type="button" onclick="resetToSampleData()"
+            class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition">
+            🔄 샘플 급식 데이터 복원
+          </button>
+          <button type="button" onclick="openPinChangeModal()"
+            class="px-3.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold transition">
+            🔑 관리자 비밀번호 변경
+          </button>
+        </div>
+        <p class="text-[11px] text-gray-400">
+          ※ 현재 입력한 데이터는 이 기기 브라우저에 자동 저장됩니다. 나중에 Firebase(파이어베이스)를 연결하면 관리자가 입력한 내용을 전교생 스마트폰에서 실시간으로 볼 수 있습니다.
+        </p>
+      </section>
+    </div>
+
+  </main>
+
+  <!-- 관리자 비밀번호 로그인 모달 -->
+  <div id="pinModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-xl mx-auto mb-2">
+          🔐
+        </div>
+        <h3 class="text-lg font-extrabold text-gray-900">관리자 인증</h3>
+        <p class="text-xs text-gray-500">급식 입력·수정은 관리자만 접근할 수 있습니다.</p>
+      </div>
+
+      <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="10" required
+          placeholder="비밀번호 입력"
+          class="w-full text-center tracking-widest text-lg font-bold rounded-2xl border border-gray-300 focus:border-orange-500 focus:outline-none py-3" />
+        <p class="text-[11px] text-center text-orange-600 bg-orange-50 py-1.5 px-2 rounded-xl font-medium">
+          💡 초기 테스트 비밀번호: <strong>1234</strong>
+        </p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closePinModal()"
+            class="flex-1 py-2.5 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-semibold">
+            취소
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold">
+            확인
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 비밀번호 변경 모달 -->
+  <div id="changePinModal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <h3 class="text-base font-extrabold text-gray-900 text-center">새 관리자 비밀번호 설정</h3>
+      <form onsubmit="saveNewPin(event)" class="space-y-3">
+        <input type="password" id="newPinInput" inputmode="numeric" maxlength="10" required
+          placeholder="새 비밀번호 (4자리 이상)"
+          class="w-full text-center tracking-widest text-base font-bold rounded-2xl border border-gray-300 focus:border-orange-500 focus:outline-none py-2.5" />
+        <div class="flex gap-2">
+          <button type="button" onclick="closePinChangeModal()"
+            class="flex-1 py-2.5 rounded-2xl bg-gray-100 text-gray-700 text-sm font-semibold">
+            취소
+          </button>
+          <button type="submit"
+            class="flex-1 py-2.5 rounded-2xl bg-gray-900 text-white text-sm font-bold">
+            변경 저장
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // 19대 알레르기 유발 식품 표준 목록
+    const ALLERGY_LIST = [
+      { id: 1, name: '난류(계란)' },
+      { id: 2, name: '우유' },
+      { id: 3, name: '메밀' },
+      { id: 4, name: '땅콩' },
+      { id: 5, name: '대두(콩)' },
+      { id: 6, name: '밀' },
+      { id: 7, name: '고등어' },
+      { id: 8, name: '게' },
+      { id: 9, name: '새우' },
+      { id: 10, name: '돼지고기' },
+      { id: 11, name: '복숭아' },
+      { id: 12, name: '토마토' },
+      { id: 13, name: '아황산류' },
+      { id: 14, name: '호두' },
+      { id: 15, name: '닭고기' },
+      { id: 16, name: '쇠고기' },
+      { id: 17, name: '오징어' },
+      { id: 18, name: '조개류' },
+      { id: 19, name: '잣' }
+    ];
+
+    const STORAGE_KEY_MEALS = 'school_lunch_meals_v1';
+    const STORAGE_KEY_PIN = 'school_lunch_admin_pin_v1';
+    const STORAGE_KEY_MY_ALLERGIES = 'school_lunch_my_allergies_v1';
+
+    let selectedDateStr = getTodayStr();
+    let isAdminMode = false;
+    let mealsData = {};
+    let myAllergies = [];
+    let adminSelectedAllergies = [];
+
+    // 오늘 날짜 YYYY-MM-DD 포맷 반환 (로컬 시간 기준)
+    function getTodayStr() {
+      const now = new Date();
+      return formatDate(now);
+    }
+
+    function formatDate(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDays(dateStr, days) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      return formatDate(dt);
+    }
+
+    // 초기 샘플 급식 데이터 생성 (오늘 및 전후 평일 기준)
+    function generateInitialSampleData() {
+      const today = getTodayStr();
+      const yesterday = addDays(today, -1);
+      const tomorrow = addDays(today, 1);
+
+      return {
+        [yesterday]: {
+          menu: [
+            '현미찹쌀밥',
+            '닭곰탕 (15)',
+            '오징어채소볶음 (5,6,13,17)',
+            '감자채햄볶음 (2,6,10)',
+            '깍두기 (9)',
+            '청포도주스 (13)'
+          ],
+          calories: '812.5 kcal',
+          origin: '쌀(국내산), 닭고기(국내산), 오징어(원양산), 돈육햄(국내산), 무김치(무:국내산, 고춧가루:국내산)',
+          carbs: '118.0g',
+          protein: '36.2g',
+          fat: '19.8g',
+          nutritionExtra: '칼슘 245mg, 철분 3.8mg, 비타민A 180㎍RE',
+          allergies: [2, 5, 6, 9, 10, 13, 15, 17]
+        },
+        [today]: {
+          menu: [
+            '차수수밥',
+            '한우소고기미역국 (5,6,16)',
+            '수제등심돈까스 & 소스 (1,2,5,6,10,12,13)',
+            '참나물사과무침 (5,6,13)',
+            '배추김치 (9)',
+            '딸기요구르트 (2)'
+          ],
+          calories: '868.0 kcal',
+          origin: '쌀(국내산), 쇠고기(한우/국내산), 돼지고기(국내산), 배추김치(배추:국내산, 고춧가루:국내산), 미역(국내산)',
+          carbs: '114.2g',
+          protein: '41.5g',
+          fat: '26.4g',
+          nutritionExtra: '칼슘 320mg, 철분 4.5mg, 비타민C 28mg',
+          allergies: [1, 2, 5, 6, 9, 10, 12, 13, 16]
+        },
+        [tomorrow]: {
+          menu: [
+            '김치볶음밥 & 계란후라이 (1,5,6,9,10,13)',
+            '유부장국 (5,6)',
+            '회오리감자튀김 (5,6)',
+            '단무지무침',
+            '우유 (2)',
+            '방울토마토 (12)'
+          ],
+          calories: '835.4 kcal',
+          origin: '쌀(국내산), 계란(국내산), 돼지고기(국내산), 배추김치(국내산), 두부/유부(대두:외국산)',
+          carbs: '121.6g',
+          protein: '32.8g',
+          fat: '23.1g',
+          nutritionExtra: '칼슘 385mg, 비타민B1 0.8mg, 식이섬유 7.2g',
+          allergies: [1, 2, 5, 6, 9, 10, 12, 13]
+        }
+      };
+    }
+
+    // 앱 초기화
+    function initApp() {
+      try {
+        const savedMeals = localStorage.getItem(STORAGE_KEY_MEALS);
+        if (savedMeals) {
+          mealsData = JSON.parse(savedMeals);
+        } else {
+          mealsData = generateInitialSampleData();
+          localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(mealsData));
+        }
+
+        const savedMyAllergies = localStorage.getItem(STORAGE_KEY_MY_ALLERGIES);
+        if (savedMyAllergies) {
+          myAllergies = JSON.parse(savedMyAllergies);
+        }
+      } catch (e) {
+        console.error('로컬 스토리지 로드 오류:', e);
+        mealsData = generateInitialSampleData();
+      }
+
+      renderMyAllergyButtons();
+      updateMyAllergySummary();
+      setDate(selectedDateStr);
+    }
+
+    // 날짜 설정 및 화면 갱신
+    function setDate(dateStr) {
+      selectedDateStr = dateStr;
+      document.getElementById('datePicker').value = dateStr;
+
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekNames = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+      const isToday = dateStr === getTodayStr();
+      document.getElementById('dayOfWeekLabel').textContent =
+        `${y}년 ${m}월 ${d}일 (${weekNames[dt.getDay()]})${isToday ? ' · 오늘' : ''}`;
+
+      renderWeekStrip();
+      renderStudentMealView();
+      if (isAdminMode) {
+        loadMealIntoAdminForm();
+      }
+    }
+
+    function changeDate(offset) {
+      setDate(addDays(selectedDateStr, offset));
+    }
+
+    function onDatePickerChange(val) {
+      if (val) setDate(val);
+    }
+
+    // 주간 빠른 선택 바 렌더링 (선택된 날짜 기준 앞뒤 3일, 총 7일)
+    function renderWeekStrip() {
+      const strip = document.getElementById('weekStrip');
+      strip.innerHTML = '';
+      const shortDays = ['일', '월', '화', '수', '목', '금', '토'];
+      const todayStr = getTodayStr();
+
+      for (let i = -3; i <= 3; i++) {
+        const dStr = addDays(selectedDateStr, i);
+        const [y, m, d] = dStr.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const dayIdx = dt.getDay();
+        const isSelected = dStr === selectedDateStr;
+        const hasData = Boolean(mealsData[dStr]);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setDate(dStr);
+        btn.className = `flex-1 min-w-[44px] py-2 px-1 rounded-2xl flex flex-col items-center gap-0.5 transition active:scale-95 ${
+          isSelected
+            ? 'bg-orange-500 text-white shadow-sm font-bold'
+            : 'bg-gray-50 hover:bg-orange-50 text-gray-700'
+        }`;
+
+        const dayColor = isSelected
+          ? 'text-orange-100'
+          : dayIdx === 0
+            ? 'text-red-500'
+            : dayIdx === 6
+              ? 'text-blue-500'
+              : 'text-gray-400';
+
+        btn.innerHTML = `
+          <span class="text-[10px] font-semibold ${dayColor}">${dStr === todayStr ? '오늘' : shortDays[dayIdx]}</span>
+          <span class="text-xs sm:text-sm font-extrabold">${d}</span>
+          <span class="w-1.5 h-1.5 rounded-full ${hasData ? (isSelected ? 'bg-white' : 'bg-orange-400') : 'bg-transparent'}"></span>
+        `;
+        strip.appendChild(btn);
+      }
+    }
+
+    // 학생 화면 급식 데이터 렌더링
+    function renderStudentMealView() {
+      const meal = mealsData[selectedDateStr];
+      const emptyCard = document.getElementById('emptyMealCard');
+      const detailContainer = document.getElementById('mealDetailContainer');
+
+      if (!meal) {
+        emptyCard.classList.remove('hidden');
+        detailContainer.classList.add('hidden');
+        return;
+      }
+
+      emptyCard.classList.add('hidden');
+      detailContainer.classList.remove('hidden');
+
+      // 2. 칼로리
+      document.getElementById('viewCalories').textContent = meal.calories || '정보 없음';
+
+      // 1. 메뉴 렌더링 (내 알레르기 번호 포함 시 하이라이트)
+      const menuListEl = document.getElementById('viewMenuList');
+      menuListEl.innerHTML = '';
+
+      meal.menu.forEach((itemText, index) => {
+        // 메뉴 텍스트 내 괄호 안 숫자 추출 예: (1,2,5)
+        const match = itemText.match(/\(([\d,\s]+)\)/);
+        let itemAllergyNums = [];
+        if (match) {
+          itemAllergyNums = match[1]
+            .split(',')
+            .map(n => parseInt(n.trim(), 10))
+            .filter(n => !isNaN(n));
+        }
+
+        const matchedMyAllergies = itemAllergyNums.filter(num => myAllergies.includes(num));
+        const isDanger = matchedMyAllergies.length > 0;
+
+        const li = document.createElement('li');
+        li.className = `flex items-center justify-between p-3 rounded-2xl transition ${
+          isDanger
+            ? 'bg-red-50 border border-red-200 text-red-900'
+            : 'bg-orange-50/40 text-gray-800'
+        }`;
+
+        li.innerHTML = `
+          <div class="flex items-center gap-2.5">
+            <span class="w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${
+              isDanger ? 'bg-red-500 text-white' : 'bg-orange-200/70 text-orange-800'
+            }">${index + 1}</span>
+            <span class="text-sm sm:text-base font-bold">${escapeHtml(itemText)}</span>
+          </div>
+          ${isDanger ? '<span class="text-[11px] font-extrabold text-red-600 bg-white px-2 py-0.5 rounded-lg border border-red-200">주의</span>' : ''}
+        `;
+        menuListEl.appendChild(li);
+      });
+
+      // 4. 영양정보 렌더링
+      const nutriGrid = document.getElementById('viewNutritionGrid');
+      nutriGrid.innerHTML = `
+        <div class="bg-emerald-50/70 rounded-2xl p-3 text-center">
+          <span class="block text-[11px] font-semibold text-emerald-700">탄수화물</span>
+          <span class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5 block">${escapeHtml(meal.carbs || '-')}</span>
+        </div>
+        <div class="bg-emerald-50/70 rounded-2xl p-3 text-center">
+          <span class="block text-[11px] font-semibold text-emerald-700">단백질</span>
+          <span class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5 block">${escapeHtml(meal.protein || '-')}</span>
+        </div>
+        <div class="bg-emerald-50/70 rounded-2xl p-3 text-center">
+          <span class="block text-[11px] font-semibold text-emerald-700">지방</span>
+          <span class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5 block">${escapeHtml(meal.fat || '-')}</span>
+        </div>
+      `;
+
+      const extraEl = document.getElementById('viewNutritionExtra');
+      if (meal.nutritionExtra && meal.nutritionExtra.trim()) {
+        extraEl.textContent = `세부 영양소: ${meal.nutritionExtra}`;
+        extraEl.classList.remove('hidden');
+      } else {
+        extraEl.classList.add('hidden');
+      }
+
+      // 3. 원산지 렌더링
+      document.getElementById('viewOrigin').textContent = meal.origin || '등록된 원산지 정보가 없습니다.';
+
+      // 5. 알레르기 정보 렌더링
+      const allergyContainer = document.getElementById('viewAllergies');
+      allergyContainer.innerHTML = '';
+      const mealAllergies = Array.isArray(meal.allergies) ? meal.allergies : [];
+
+      if (mealAllergies.length === 0) {
+        allergyContainer.innerHTML = '<span class="text-xs text-gray-400">표시된 알레르기 유발 식품이 없습니다.</span>';
+      } else {
+        mealAllergies.sort((a, b) => a - b).forEach(num => {
+          const info = ALLERGY_LIST.find(a => a.id === num);
+          const isMine = myAllergies.includes(num);
+          const badge = document.createElement('span');
+          badge.className = `px-2.5 py-1 rounded-xl text-xs font-bold ${
+            isMine
+              ? 'bg-red-500 text-white shadow-xs'
+              : 'bg-rose-50 text-rose-700 border border-rose-200'
+          }`;
+          badge.textContent = `${num}. ${info ? info.name : ''}`;
+          allergyContainer.appendChild(badge);
+        });
+      }
+
+      // 내 알레르기 일치 경고 배너 처리
+      const matchedOverall = mealAllergies.filter(num => myAllergies.includes(num));
+      const warningBanner = document.getElementById('allergyWarningBanner');
+      if (matchedOverall.length > 0) {
+        const names = matchedOverall
+          .map(num => {
+            const found = ALLERGY_LIST.find(a => a.id === num);
+            return found ? `${num}.${found.name}` : num;
+          })
+          .join(', ');
+        document.getElementById('allergyWarningText').textContent =
+          `오늘 급식에 내가 설정한 알레르기 성분(${names})이 포함되어 있어요!`;
+        warningBanner.classList.remove('hidden');
+      } else {
+        warningBanner.classList.add('hidden');
+      }
+    }
+
+    // 학생용 '내 알레르기' 패널 토글 및 설정
+    function toggleMyAllergyPanel() {
+      const panel = document.getElementById('myAllergyPanel');
+      const arrow = document.getElementById('allergyPanelArrow');
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        arrow.textContent = '▲';
+      } else {
+        panel.classList.add('hidden');
+        arrow.textContent = '▼';
+      }
+    }
+
+    function renderMyAllergyButtons() {
+      const container = document.getElementById('myAllergyButtons');
+      container.innerHTML = '';
+      ALLERGY_LIST.forEach(item => {
+        const active = myAllergies.includes(item.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => toggleMyAllergy(item.id);
+        btn.className = `px-2.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-95 ${
+          active
+            ? 'bg-red-500 text-white shadow-xs'
+            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+        }`;
+        btn.textContent = `${item.id}. ${item.name}`;
+        container.appendChild(btn);
+      });
+    }
+
+    function toggleMyAllergy(id) {
+      if (myAllergies.includes(id)) {
+        myAllergies = myAllergies.filter(item => item !== id);
+      } else {
+        myAllergies.push(id);
+      }
+      localStorage.setItem(STORAGE_KEY_MY_ALLERGIES, JSON.stringify(myAllergies));
+      renderMyAllergyButtons();
+      updateMyAllergySummary();
+      renderStudentMealView();
+    }
+
+    function updateMyAllergySummary() {
+      const summaryEl = document.getElementById('myAllergySummary');
+      if (myAllergies.length === 0) {
+        summaryEl.textContent = '선택된 알레르기 없음 (눌러서 설정)';
+        summaryEl.className = 'text-[11px] text-gray-500';
+      } else {
+        const names = myAllergies
+          .sort((a, b) => a - b)
+          .map(id => ALLERGY_LIST.find(a => a.id === id)?.name)
+          .join(', ');
+        summaryEl.textContent = `선택됨: ${names}`;
+        summaryEl.className = 'text-[11px] text-red-600 font-semibold';
+      }
+    }
+
+    // ==========================================
+    // 관리자 인증 및 입력/수정 로직
+    // ==========================================
+    function handleAdminToggle() {
+      if (isAdminMode) {
+        logoutAdmin();
+      } else {
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('pinInput').focus(), 100);
+      }
+    }
+
+    function closePinModal() {
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    function verifyAdminPin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('pinInput').value.trim();
+      const savedPin = localStorage.getItem(STORAGE_KEY_PIN) || '1234';
+
+      if (entered === savedPin) {
+        closePinModal();
+        enterAdminMode();
+        showToast('관리자 모드로 전환되었습니다.');
+      } else {
+        showToast('비밀번호가 일치하지 않습니다.');
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinInput').focus();
+      }
+    }
+
+    function enterAdminMode() {
+      isAdminMode = true;
+      document.getElementById('studentView').classList.add('hidden');
+      document.getElementById('adminView').classList.remove('hidden');
+      document.getElementById('modeSubtitle').textContent = '관리자 입력·수정 모드';
+      document.getElementById('modeSubtitle').className = 'text-[11px] font-bold text-gray-900';
+      document.getElementById('adminBtnIcon').textContent = '🔓';
+      document.getElementById('adminBtnText').textContent = '관리자 종료';
+      loadMealIntoAdminForm();
+    }
+
+    function logoutAdmin() {
+      isAdminMode = false;
+      document.getElementById('adminView').classList.add('hidden');
+      document.getElementById('studentView').classList.remove('hidden');
+      document.getElementById('modeSubtitle').textContent = '학생 조회 전용 모드';
+      document.getElementById('modeSubtitle').className = 'text-[11px] font-medium text-orange-600';
+      document.getElementById('adminBtnIcon').textContent = '🔒';
+      document.getElementById('adminBtnText').textContent = '관리자';
+      renderStudentMealView();
+      showToast('학생 조회 모드로 돌아왔습니다.');
+    }
+
+    function loadMealIntoAdminForm() {
+      const meal = mealsData[selectedDateStr];
+      if (meal) {
+        document.getElementById('inputMenu').value = meal.menu.join('\n');
+        document.getElementById('inputCalories').value = meal.calories || '';
+        document.getElementById('inputOrigin').value = meal.origin || '';
+        document.getElementById('inputCarbs').value = meal.carbs || '';
+        document.getElementById('inputProtein').value = meal.protein || '';
+        document.getElementById('inputFat').value = meal.fat || '';
+        document.getElementById('inputNutritionExtra').value = meal.nutritionExtra || '';
+        adminSelectedAllergies = Array.isArray(meal.allergies) ? [...meal.allergies] : [];
+      } else {
+        document.getElementById('inputMenu').value = '';
+        document.getElementById('inputCalories').value = '';
+        document.getElementById('inputOrigin').value = '';
+        document.getElementById('inputCarbs').value = '';
+        document.getElementById('inputProtein').value = '';
+        document.getElementById('inputFat').value = '';
+        document.getElementById('inputNutritionExtra').value = '';
+        adminSelectedAllergies = [];
+      }
+      renderAdminAllergySelector();
+    }
+
+    function renderAdminAllergySelector() {
+      const container = document.getElementById('adminAllergySelector');
+      container.innerHTML = '';
+      ALLERGY_LIST.forEach(item => {
+        const active = adminSelectedAllergies.includes(item.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          if (adminSelectedAllergies.includes(item.id)) {
+            adminSelectedAllergies = adminSelectedAllergies.filter(n => n !== item.id);
+          } else {
+            adminSelectedAllergies.push(item.id);
+          }
+          renderAdminAllergySelector();
+        };
+        btn.className = `px-2.5 py-1.5 rounded-xl text-xs font-semibold transition active:scale-95 ${
+          active
+            ? 'bg-orange-500 text-white shadow-xs'
+            : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
+        }`;
+        btn.textContent = `${item.id}. ${item.name}`;
+        container.appendChild(btn);
+      });
+    }
+
+    function saveMealData(e) {
+      e.preventDefault();
+      const menuLines = document.getElementById('inputMenu').value
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line.length > 0);
+
+      if (menuLines.length === 0) {
+        showToast('최소 1개 이상의 메뉴를 입력해 주세요.');
+        return;
+      }
+
+      const calInput = document.getElementById('inputCalories').value.trim();
+      const formattedCal = calInput && !calInput.toLowerCase().includes('kcal') ? `${calInput} kcal` : calInput;
+
+      mealsData[selectedDateStr] = {
+        menu: menuLines,
+        calories: formattedCal,
+        origin: document.getElementById('inputOrigin').value.trim(),
+        carbs: document.getElementById('inputCarbs').value.trim(),
+        protein: document.getElementById('inputProtein').value.trim(),
+        fat: document.getElementById('inputFat').value.trim(),
+        nutritionExtra: document.getElementById('inputNutritionExtra').value.trim(),
+        allergies: [...adminSelectedAllergies].sort((a, b) => a - b)
+      };
+
+      localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(mealsData));
+      renderWeekStrip();
+      showToast(`${selectedDateStr} 급식 정보가 저장되었습니다!`);
+    }
+
+    function deleteCurrentMeal() {
+      if (!mealsData[selectedDateStr]) {
+        showToast('삭제할 급식 데이터가 없습니다.');
+        return;
+      }
+      delete mealsData[selectedDateStr];
+      localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(mealsData));
+      loadMealIntoAdminForm();
+      renderWeekStrip();
+      showToast(`${selectedDateStr} 급식 정보가 삭제되었습니다.`);
+    }
+
+    // 백업 데이터 클립보드 복사
+    function exportDataJson() {
+      const jsonStr = JSON.stringify(mealsData, null, 2);
+      const tempTextArea = document.createElement('textarea');
+      tempTextArea.value = jsonStr;
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('전체 급식 데이터가 클립보드에 복사되었습니다.');
+      } catch (err) {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(tempTextArea);
+    }
+
+    function resetToSampleData() {
+      mealsData = generateInitialSampleData();
+      localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(mealsData));
+      loadMealIntoAdminForm();
+      renderWeekStrip();
+      showToast('샘플 급식 데이터로 복원되었습니다.');
+    }
+
+    function openPinChangeModal() {
+      document.getElementById('newPinInput').value = '';
+      document.getElementById('changePinModal').classList.remove('hidden');
+    }
+
+    function closePinChangeModal() {
+      document.getElementById('changePinModal').classList.add('hidden');
+    }
+
+    function saveNewPin(e) {
+      e.preventDefault();
+      const newPin = document.getElementById('newPinInput').value.trim();
+      if (newPin.length < 4) {
+        showToast('비밀번호는 4자리 이상으로 설정해 주세요.');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY_PIN, newPin);
+      closePinChangeModal();
+      showToast('관리자 비밀번호가 변경되었습니다.');
+    }
+
+    // XSS 방지용 이스케이프
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // 하단 토스트 알림
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2500);
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
